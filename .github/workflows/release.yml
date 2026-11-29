@@ -1,4 +1,4 @@
-# Publishes a GitHub release (exe + installer + checksums) whenever a push to main has a
+﻿# Publishes a GitHub release (exe + installer + checksums) whenever a push to main has a
 # version in app_info.json that has no release yet. The app updates itself from that release.
 name: Release
 
@@ -29,7 +29,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "v${{ steps.ver.outputs.version }}" --repo "$env:GITHUB_REPOSITORY" *> $null
+          cmd /c "gh release view v${{ steps.ver.outputs.version }} --repo %GITHUB_REPOSITORY% >nul 2>&1"
           $exists = ($LASTEXITCODE -eq 0)
           "skip=$($exists.ToString().ToLower())" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
@@ -73,3 +73,4 @@ jobs:
           $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
           "$hash  $(Split-Path $setup -Leaf)" | Set-Content SHA256SUMS.txt -Encoding ascii
           gh release create "v$v" $setup SHA256SUMS.txt --repo "$env:GITHUB_REPOSITORY" --target "$env:GITHUB_SHA" --title "Universal Tower Defence Macro $v" --notes "Automatic release for version $v. The app updates itself from this release."
+
