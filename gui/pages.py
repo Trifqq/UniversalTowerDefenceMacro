@@ -226,6 +226,19 @@ class SettingsPage(tk.Frame):
         box = tk.Frame(self, bg=BG)
         box.pack(fill="both", expand=True, padx=20, pady=16)
         tk.Label(box, text="Settings", bg=BG, fg=TEXT, font=font(13, True), anchor="w").pack(fill="x")
+        tk.Label(box, text="Playback", bg=BG, fg=MUTED, font=font(9, True), anchor="w").pack(fill="x", pady=(12, 4))
+        loop_row = tk.Frame(box, bg=BG)
+        loop_row.pack(fill="x", pady=4)
+        loop_text = tk.Frame(loop_row, bg=BG)
+        loop_text.pack(side="left", fill="x", expand=True)
+        tk.Label(loop_text, text="Macro Loop", bg=BG, fg=TEXT, font=font(10, True), anchor="w").pack(fill="x")
+        tk.Label(loop_text, text="On: the macro repeats until you press Stop. Off: it plays once.",
+                 bg=BG, fg=MUTED, font=font(8), anchor="w").pack(fill="x")
+        self.loop_btn = Pill(loop_row, shell.animator, "", BTN_GREY, BTN_GREY_HOVER, BTN_GREY_OUT,
+                             command=self.toggle_loop, height=32, bg=BG)
+        self.loop_btn.config(width=130)
+        self.loop_btn.pack(side="right")
+
         tk.Label(box, text="Hotkeys", bg=BG, fg=MUTED, font=font(9, True), anchor="w").pack(fill="x", pady=(12, 4))
 
         for action, label, hint in HOTKEY_ROWS:
@@ -250,7 +263,15 @@ class SettingsPage(tk.Frame):
         self.bind("<KeyPress>", self._on_key)
         self.refresh()
 
+    def toggle_loop(self):
+        if self.shell.settings:
+            self.shell.set_macro_loop(not self.shell.settings.get("macro_loop", False))
+            self.refresh()
+
     def refresh(self):
+        if self.shell.settings:
+            on = self.shell.settings.get("macro_loop", False)
+            self.loop_btn.set_text("Loop: On" if on else "Loop: Off")
         for action, btn in self.buttons.items():
             btn.set_text(self.shell.settings["hotkeys"][action].upper() if self.shell.settings else "-")
 

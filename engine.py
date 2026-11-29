@@ -28,7 +28,7 @@ from pynput import mouse as pm
 
 DEFAULT_SETTINGS = {
     "hotkeys": {"play": "f4", "stop": "f5", "record_stop": "f6"},
-    "loops": 1,              # 0 = run forever until stopped
+    "macro_loop": False,     # True = repeat until Stop is pressed, False = play once
     "loop_delay": 0.5,       # seconds between loops
     "macros_file": "macros.json",
 }
@@ -228,7 +228,7 @@ class Macro:
             else:
                 m.position = (int(step["x"]), int(step["y"]))
         elif kind == "mouse_down":
-            m.position = (int(step["x"]), int(step["y"]))
+            m.position = (int(step["x"]), int(step["y"]))  # go to the recorded spot first
             self._sleep(SETTLE_S)
             m.press(pm.Button[step.get("button", "left")])
             self._sleep(MIN_HOLD_S)

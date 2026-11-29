@@ -200,6 +200,13 @@ class Shell:
         self.log(f"Hotkey set: {action.replace('_', ' ')} = {key.upper()}")
         return None
 
+    def set_macro_loop(self, enabled):
+        if not self.settings:
+            return
+        self.settings["macro_loop"] = bool(enabled)
+        self._save_settings()
+        self.log(f"Macro Loop {'on: macros repeat until Stop.' if enabled else 'off: macros play once.'}")
+
     def reset_hotkeys(self):
         self.settings["hotkeys"].update(DEFAULT_SETTINGS["hotkeys"])
         self._save_settings()
@@ -292,7 +299,7 @@ class Shell:
     def _start_player(self):
         macro = self.macros[self.active_index]
         self.player = Macro(macro["steps"], DATA_DIR, log=self._log_from_thread,
-                            loops=self.settings["loops"], loop_delay=self.settings["loop_delay"])
+                            loops=0 if self.settings.get("macro_loop") else 1, loop_delay=self.settings["loop_delay"])
         self.player_thread = threading.Thread(target=self._play_worker, daemon=True)
         self.player_thread.start()
         if "main" in self.pages:

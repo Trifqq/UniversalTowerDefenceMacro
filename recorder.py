@@ -1,8 +1,7 @@
 """Records keyboard, mouse buttons, scrolling and mouse movement as macro steps (pynput).
 
-Mouse movement is stored as RELATIVE deltas, so camera movement in games with a locked
-cursor (hold right-click and move) replays correctly. Movement is sampled at up to 60/s
-without losing any distance: pending deltas are carried into the next sample.
+Mouse actions store the cursor position they happened at. Playback moves the cursor to that
+position before each action instead of replaying the path the mouse took.
 """
 
 import threading
@@ -95,22 +94,9 @@ class Recorder:
 
     # ----- mouse ------------------------------------------------------------------
     def _on_move(self, x, y):
-        if not self.running:
-            return
-        with self._lock:
-            if self._last_abs is not None:
-                self._pending[0] += x - self._last_abs[0]
-                self._pending[1] += y - self._last_abs[1]
-            self._last_abs = (x, y)
-            now = time.monotonic()
-            if now - self._last_flush >= MOVE_INTERVAL:
-                self._last_flush = now
-                if self._pending != [0, 0]:
-                    dx, dy = self._pending
-                    self._flush_move()
-                    if now - self._last_log >= LOG_MOVE_INTERVAL:
-                        self._last_log = now
-                        self._log(f"Mouse moved ({dx:+d}, {dy:+d})")
+        # Movement paths are not stored. Each click, release and scroll stores the cursor
+        # position it happened at, and playback goes straight there.
+        return
 
     def _on_click(self, x, y, button, pressed):
         if not self.running or button.name not in ("left", "right", "middle"):
