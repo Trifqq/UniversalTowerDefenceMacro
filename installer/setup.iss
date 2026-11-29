@@ -1,8 +1,8 @@
-; Inno Setup script: builds one compressed installer (setup .exe) from dist\.
+﻿; Inno Setup script: builds one compressed installer (setup .exe) from dist\.
 ; Build with:  "ISCC.exe" installer\setup.iss   (or run build_installer.bat)
 
 #define MyAppName "Universal Tower Defence Macro"
-#define MyAppVersion "1.4.1"
+#define MyAppVersion "1.4.2"
 #define MyAppExe "Universal Tower Defence Macro.exe"
 
 [Setup]
@@ -46,3 +46,4 @@ Filename: "{cmd}"; Parameters: "/C taskkill /IM ""{#MyAppExe}"" /F"; Flags: runh
 [UninstallDelete]
 ; Saved macros and settings live in %APPDATA%\UniversalTowerDefenceMacro and are deliberately NOT removed.
 Type: filesandordirs; Name: "{app}"
+

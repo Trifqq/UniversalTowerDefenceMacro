@@ -37,6 +37,11 @@ STEP_TYPES = {"mouse_move", "mouse_down", "mouse_up", "scroll", "key_down", "key
               "click", "key", "hotkey", "text", "image"}
 BUTTONS = {"left", "right", "middle"}
 
+# Games read the cursor a frame or two after it moves, so a press right after a move can land
+# at the old spot or be ignored. Settle after positioning, and hold each press briefly.
+SETTLE_S = 0.04
+MIN_HOLD_S = 0.04
+
 
 class MacroStopped(Exception):
     """Raised internally when a stop is requested."""
@@ -224,9 +229,12 @@ class Macro:
                 m.position = (int(step["x"]), int(step["y"]))
         elif kind == "mouse_down":
             m.position = (int(step["x"]), int(step["y"]))
+            self._sleep(SETTLE_S)
             m.press(pm.Button[step.get("button", "left")])
+            self._sleep(MIN_HOLD_S)
         elif kind == "mouse_up":
             m.position = (int(step["x"]), int(step["y"]))
+            self._sleep(SETTLE_S)
             m.release(pm.Button[step.get("button", "left")])
         elif kind == "scroll":
             m.scroll(0, int(step["dy"]))
@@ -241,7 +249,9 @@ class Macro:
                 self._held_keys.remove(key)
         elif kind == "click":
             m.position = (int(step["x"]), int(step["y"]))
+            self._sleep(SETTLE_S)
             m.click(pm.Button[step.get("button", "left")], int(step.get("clicks", 1)))
+            self._sleep(MIN_HOLD_S)
         elif kind == "key":
             for _ in range(int(step.get("presses", 1))):
                 k.press(resolve_key(step["key"]))
