@@ -246,6 +246,7 @@ class Shell:
             self.pages["main"].set_recording(False)
         if not steps:
             self.log("Nothing was recorded.")
+            self._install_when_idle()
             return
         name = ask_name(self.root, self.animator, "Name your macro",
                         f"{len(steps)} steps recorded. Give it a name:",
@@ -308,6 +309,7 @@ class Shell:
     def _on_play_done(self):
         if "main" in self.pages:
             self.pages["main"].set_playing(False)
+        self._install_when_idle()
 
     def stop_play(self):
         if self.player:
@@ -366,41 +368,65 @@ class Shell:
         self.log(f"Deleted '{name}'.")
 
     # ----- updates ---------------------------------------------------------------------
+    UPDATE_CHECK_MS = 30 * 60 * 1000   # check for a new GitHub release every 30 minutes
+
     def check_updates(self):
         try:
-            info = updater.load_info()
+            self._update_info = updater.load_info()
         except (OSError, ValueError):
             return
-        if not info.get("update_url"):
+        if not self._update_info.get("update_url"):
             return
+        self._pending_update = None
+        self._installing = False
+        self.root.after(10_000, self._update_tick)   # first check shortly after start
 
-        def worker():
-            try:
-                manifest = updater.check_for_update(info["version"], info["update_url"])
-                if manifest:
-                    self.post(lambda: self._offer_update(manifest, info["version"]))
-            except Exception as exc:
-                self._log_from_thread(f"Update check failed: {exc}")
+    def _update_tick(self):
+        threading.Thread(target=self._update_worker, daemon=True).start()
+        self.root.after(self.UPDATE_CHECK_MS, self._update_tick)
 
-        threading.Thread(target=worker, daemon=True).start()
-
-    def _offer_update(self, manifest, current):
-        if not messagebox.askyesno(
-                "Update available",
-                f"Version {manifest['version']} is available (you have {current}).\n\n"
-                f"{manifest.get('notes', '')}\n\nDownload and install now? Your saved macros and config are kept."):
+    def _update_worker(self):
+        info = self._update_info
+        try:
+            manifest = updater.check_for_update(info["version"], info["update_url"])
+        except Exception as exc:
+            self._log_from_thread(f"Update check failed: {exc}")
             return
-        threading.Thread(target=self._install_update, args=(manifest,), daemon=True).start()
+        if manifest:
+            self.post(lambda: self._on_update_found(manifest))
 
-    def _install_update(self, manifest):
+    def _on_update_found(self, manifest):
+        if self._installing:
+            return
+        self._pending_update = manifest
+        self.log(f"Update {manifest['version']} found.")
+        self._install_when_idle()
+
+    def _is_busy(self):
+        return bool(self.recorder) or bool(self.player_thread and self.player_thread.is_alive())
+
+    def _install_when_idle(self):
+        """Install automatically, but never while a recording or a macro is running."""
+        if not self._pending_update or self._installing:
+            return
+        if self._is_busy():
+            self.log("Update will install after the current recording or macro finishes.")
+            return
+        manifest, self._pending_update = self._pending_update, None
+        self._installing = True
+        self.log(f"Installing version {manifest['version']}...")
+        threading.Thread(target=self._install_worker, args=(manifest,), daemon=True).start()
+
+    def _install_worker(self, manifest):
         try:
             path = updater.download(manifest, log=self._log_from_thread)
             restart = updater.apply_update(path, log=self._log_from_thread)
         except Exception as exc:
             self._log_from_thread(f"Update failed: {exc}")
+            self._installing = False
             return
         if restart:
-            self.post(self.unload)  # the helper script relaunches the new exe
+            self.post(self.unload)  # the installer closes and relaunches the app
 
     # ----- unload ------------------------------------------------------------------------
     def unload(self):

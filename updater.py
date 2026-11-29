@@ -54,10 +54,51 @@ def _version_tuple(text):
     return tuple(int(part) for part in str(text).strip().split("."))
 
 
+GITHUB_PREFIX = "github:"
+SETUP_PREFIX = "UniversalTowerDefenceMacro-Setup-"
+
+
+def _get_json(url, timeout):
+    req = urllib.request.Request(url, headers={
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "UniversalTowerDefenceMacro-Updater",
+    })
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def _check_github(repo, current_version, timeout):
+    """Read the latest GitHub release. The release must contain the installer and SHA256SUMS.txt."""
+    release = _get_json(f"https://api.github.com/repos/{repo}/releases/latest", timeout)
+    version = release["tag_name"].lstrip("v")
+    if _version_tuple(version) <= _version_tuple(current_version):
+        return None
+    assets = {a["name"]: a["browser_download_url"] for a in release.get("assets", [])}
+    setup = next((n for n in assets if n.startswith(SETUP_PREFIX) and n.endswith(".exe")), None)
+    if setup is None or "SHA256SUMS.txt" not in assets:
+        raise RuntimeError(f"release {release['tag_name']} has no installer or checksum file")
+    req = urllib.request.Request(assets["SHA256SUMS.txt"], headers={"User-Agent": "UniversalTowerDefenceMacro-Updater"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        sums = resp.read().decode("utf-8")
+    digest = None
+    for line in sums.splitlines():
+        parts = line.split()
+        if len(parts) >= 2 and parts[-1].lstrip("*") == setup:
+            digest = parts[0]
+    if digest is None:
+        raise RuntimeError(f"no checksum listed for {setup}")
+    return {"version": version, "download_url": assets[setup], "sha256": digest,
+            "notes": (release.get("body") or "")[:400]}
+
+
 def check_for_update(current_version, update_url, timeout=10):
-    """Return the manifest dict if a newer version is available, else None."""
+    """Return the update manifest if a newer version is available, else None.
+
+    update_url is either "github:owner/repo" (reads the latest GitHub release) or a manifest URL."""
     if not update_url:
         return None
+    if update_url.startswith(GITHUB_PREFIX):
+        return _check_github(update_url[len(GITHUB_PREFIX):], current_version, timeout)
     with urllib.request.urlopen(update_url, timeout=timeout) as resp:
         manifest = json.loads(resp.read().decode("utf-8"))
     if _version_tuple(manifest["version"]) > _version_tuple(current_version):
@@ -83,6 +124,8 @@ def download(manifest, log=print):
 def apply_update(path, log=print):
     """Install the downloaded update. Returns True if the caller should close and let the
     helper relaunch the app (exe case); False if the update was applied in place (source case)."""
+    if path.suffix.lower() == ".exe" and path.name.startswith(SETUP_PREFIX):
+        return _run_installer(path, log)
     if path.suffix.lower() == ".exe":
         if not FROZEN:
             raise RuntimeError("an .exe update can only be applied to the installed exe")
@@ -91,6 +134,15 @@ def apply_update(path, log=print):
         _apply_source_zip(path, log)
         return False
     raise RuntimeError(f"unsupported update file type: {path.suffix}")
+
+
+def _run_installer(setup_path, log):
+    """Run the verified installer silently. It asks for admin rights (UAC), closes this app,
+    replaces the program files, and relaunches the app. Saved macros are not touched."""
+    log("Installing the update. Approve the Windows permission prompt if it appears.")
+    subprocess.Popen([str(setup_path), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART",
+                      "/CLOSEAPPLICATIONS"])
+    return True
 
 
 def _replace_exe(new_exe, log):

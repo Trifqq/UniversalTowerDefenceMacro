@@ -2,7 +2,7 @@
 ; Build with:  "ISCC.exe" installer\setup.iss   (or run build_installer.bat)
 
 #define MyAppName "Universal Tower Defence Macro"
-#define MyAppVersion "1.4.2"
+#define MyAppVersion "1.5.0"
 #define MyAppExe "Universal Tower Defence Macro.exe"
 
 [Setup]
@@ -37,7 +37,7 @@ Name: "{group}\Uninstall {#MyAppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExe}"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\{#MyAppExe}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExe}"; Description: "Launch {#MyAppName}"; Flags: nowait postinstall
 
 [UninstallRun]
 ; Stop the app if it is still running before its files are removed.
